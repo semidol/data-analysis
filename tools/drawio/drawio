@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# draw.io desktop (arm64) with locally extracted libraries and a private Xvfb display.
+set -euo pipefail
+
+BASE="$HOME/.local/opt/drawio"
+LIBS="$BASE/libs/root"
+DISPLAY_NUM="99"
+SCREEN_GEOMETRY="1920x1080x24"
+XVFB_START_TIMEOUT_SEC=10
+XVFB_POLL_INTERVAL_SEC=0.2
+
+# Xvfb.local has the hardcoded xkbcomp directory patched from /usr/bin to /tmp/xkb (same length).
+# /tmp is wiped on reboot, so the link is restored on every run.
+XKB_BIN_LINK_DIR="/tmp/xkb"
+X_SOCKET="/tmp/.X11-unix/X$DISPLAY_NUM"
+
+export LD_LIBRARY_PATH="$LIBS/usr/lib/aarch64-linux-gnu"
+export GSETTINGS_SCHEMA_DIR="$LIBS/usr/share/glib-2.0/schemas"
+
+ensure_xkbcomp_link() {
+    local link="$XKB_BIN_LINK_DIR/xkbcomp"
+    local target="$LIBS/usr/bin/xkbcomp"
+
+    if [[ "$(readlink "$link" 2>/dev/null)" != "$target" ]]; then
+        mkdir -p "$XKB_BIN_LINK_DIR"
+        ln -sfn "$target" "$link"
+    fi
+}
+
+start_xvfb_if_needed() {
+    if pgrep -x Xvfb.local >/dev/null && [[ -S "$X_SOCKET" ]]; then
+        return
+    fi
+
+    "$LIBS/usr/bin/Xvfb.local" ":$DISPLAY_NUM" -screen 0 "$SCREEN_GEOMETRY" \
+        -xkbdir "$LIBS/usr/share/X11/xkb" -nolisten tcp >/dev/null 2>&1 &
+
+    local deadline=$((SECONDS + XVFB_START_TIMEOUT_SEC))
+    until [[ -S "$X_SOCKET" ]]; do
+        if (( SECONDS >= deadline )); then
+            echo "drawio: Xvfb did not start on :$DISPLAY_NUM" >&2
+            exit 1
+        fi
+        sleep "$XVFB_POLL_INTERVAL_SEC"
+    done
+}
+
+ensure_xkbcomp_link
+start_xvfb_if_needed
+
+export DISPLAY=":$DISPLAY_NUM"
+exec "$BASE/root/opt/drawio/drawio" --no-sandbox --disable-gpu "$@" 2> >(grep -vE "dbus|ssl_client_socket" >&2)
