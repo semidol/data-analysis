@@ -1,5 +1,3 @@
-# Explanation
-
 ## Введение
 
 - [Введение](intro.md)
