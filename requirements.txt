@@ -4,8 +4,10 @@ numpy
 pandas
 matplotlib
 scipy
+statsmodels
 scikit-learn
 seaborn
 yellowbrick
 hdbscan
 setuptools
+yfinance
