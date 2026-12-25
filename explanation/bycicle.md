@@ -55,7 +55,7 @@ TODO: кратко и просто описать все 4 и сделать о�
 3) Критерии
 4) QQ plot
 
-![Распределение количества аренд за день](images/step2-actual-distribution.png)
+![Наше распределение](images/step2-actual-distribution.png)
 
 ![Нормальное распределение](images/step2-normal-distribution.png)
 
